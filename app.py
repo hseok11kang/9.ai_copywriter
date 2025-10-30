@@ -1,15 +1,20 @@
 # 9.ai_copywriter.py — ✍️ AI Copywriter (Ads / Shortform / SNS)
 # ------------------------------------------------------------
-# 설치:
-#   pip install -U streamlit python-dotenv google-genai
 # 실행:
 #   streamlit run 9.ai_copywriter.py
-# .env 예시:
-#   GEMINI_API_KEY=YOUR_KEY
+# Cloud 배포:
+#   1) requirements.txt에 streamlit, google-genai, (선택) python-dotenv 추가
+#   2) Streamlit Cloud → Settings → Secrets에 GEMINI_API_KEY 저장
 # ------------------------------------------------------------
 import os, re, json, html
 import streamlit as st
-from dotenv import load_dotenv
+
+# (선택) 로컬 개발 환경에서만 .env 사용. 설치 안되어도 무시.
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except Exception:
+    pass
 
 # =============== LLM (Gemini) ===============
 try:
@@ -20,7 +25,6 @@ except Exception:
 
 # =============== 페이지/환경 설정 ===============
 st.set_page_config(page_title="✍️ AI Copywriter", layout="wide")
-load_dotenv()
 
 # =============== 상수/옵션 ===============
 SERVICES = [
@@ -51,17 +55,28 @@ VIDEO_TYPE_GUIDE = {
 READY_ONLY = {"기사 본문 작성(준비중)","기사 헤드라인 작성(준비중)","블로그 작성(준비중)"}
 
 # =============== 공통 유틸 ===============
+def _get_api_key():
+    # 1) Streamlit Cloud Secrets 최우선
+    try:
+        if "GEMINI_API_KEY" in st.secrets:
+            return str(st.secrets["GEMINI_API_KEY"]).strip()
+    except Exception:
+        pass
+    # 2) 환경변수(.env 포함)
+    return os.getenv("GEMINI_API_KEY", "").strip()
+
 def get_api_client():
-    api_key = os.getenv("GEMINI_API_KEY","").strip()
+    api_key = _get_api_key()
     if not api_key:
-        st.error("❌ GEMINI_API_KEY가 없습니다. .env에 키를 넣어주세요.")
+        st.error("❌ GEMINI_API_KEY가 없습니다. Cloud에서는 Secrets에, 로컬은 .env/환경변수에 키를 넣어주세요.")
         st.stop()
     if genai is None:
-        st.error("❌ google-genai가 없습니다. pip install -U google-genai")
+        st.error("❌ google-genai 패키지가 없습니다. requirements.txt에 google-genai 추가 후 재배포하세요.")
         st.stop()
     return genai.Client(api_key=api_key)
 
-def _escape_js_text(s:str)->str: return json.dumps(s, ensure_ascii=False)
+def _escape_js_text(s:str)->str:
+    return json.dumps(s, ensure_ascii=False)
 
 def _dedupe_order(seq):
     seen=set(); out=[]
@@ -419,6 +434,7 @@ with right:
             </script>
             """, unsafe_allow_html=True)
 
+            # 수정 → 원본 교체
             if st.button("✏️ 이 변형안 수정하기", key=f"btn_{edit_key}"):
                 st.session_state[f"show_edit_{edit_key}"]=True
             if st.session_state.get(f"show_edit_{edit_key}"):
@@ -502,6 +518,7 @@ with right:
             </script>
             """, unsafe_allow_html=True)
 
+            # 수정 → 원본 교체
             if st.button("✏️ 이 대본 수정하기", key=f"btn_{edit_key}"):
                 st.session_state[f"show_edit_{edit_key}"]=True
             if st.session_state.get(f"show_edit_{edit_key}"):
@@ -560,6 +577,7 @@ with right:
             </script>
             """, unsafe_allow_html=True)
 
+            # 수정 → 원본 교체
             if st.button("✏️ 이 게시글 수정하기", key=f"btn_{edit_key}"):
                 st.session_state[f"show_edit_{edit_key}"]=True
             if st.session_state.get(f"show_edit_{edit_key}"):
